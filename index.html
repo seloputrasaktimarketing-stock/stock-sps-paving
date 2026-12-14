@@ -15,7 +15,8 @@
   --bg:light-dark(#f4f4f4,#161212);--card:light-dark(#fff,#221c1c);--ink:light-dark(#1c1c1c,#f1eded);
   --muted:light-dark(#666,#aaa1a1);--line:light-dark(#e6e2e2,#352b2b);--red:#E3200F;--red-dark:#b5170a;--red-ink:light-dark(#c81c0d,#ff7a6b);
   --ok:light-dark(#1d7346,#6fcf97);--ok-bg:light-dark(#e3f3e9,#1d3326);--warn:light-dark(#9a5605,#f2b25c);
-  --warn-bg:light-dark(#fdf0dc,#3a2b14);--off:light-dark(#71766f,#9aa19b);--off-bg:light-dark(#eeeeeb,#262b27)}
+  --warn-bg:light-dark(#fdf0dc,#3a2b14);--off:light-dark(#71766f,#9aa19b);--off-bg:light-dark(#eeeeeb,#262b27);
+  --bar:light-dark(#E3200F,#ff6a58)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Poppins",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
@@ -38,6 +39,10 @@ h1{font-size:20px;font-weight:900;margin:0;line-height:1.1}
 .search{margin-top:10px;position:relative}
 .search input{width:100%;border:0;border-radius:14px;padding:12px 14px 12px 40px;font:inherit;font-size:16px;background:#fff;color:#1f2421}
 .search svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);opacity:.5}
+.tabs{max-width:760px;margin:12px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:4px;background:rgba(0,0,0,.18);border-radius:14px;padding:4px}
+.tabs button{min-height:40px;border:0;border-radius:10px;background:transparent;color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.tabs button[aria-selected=true]{background:#fff;color:var(--red-dark)}
+.tabs button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 </style>
 <header>
   <div class="top">
@@ -51,7 +56,11 @@ h1{font-size:20px;font-weight:900;margin:0;line-height:1.1}
     </div>
     <button class="refresh" id="btnRefresh" type="button" aria-label="Perbarui data">↻</button>
   </div>
-  <div class="search">
+  <div class="tabs" role="tablist" aria-label="Menu">
+    <button type="button" role="tab" id="tStok" aria-selected="true" aria-controls="pStok">Stok</button>
+    <button type="button" role="tab" id="tProd" aria-selected="false" aria-controls="pProd">Grafik produksi</button>
+  </div>
+  <div class="search" id="searchBox">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="q" type="search" placeholder="Cari produk / kode, mis. holland 8" autocomplete="off" aria-label="Cari produk">
   </div>
@@ -88,8 +97,37 @@ main{max-width:760px;margin:0 auto;padding:12px max(3vw,12px) 40px}
 .stats .neg{color:var(--warn)}
 .empty{text-align:center;color:var(--muted);padding:40px 10px;font-size:15px}
 .note{font-size:13px;color:var(--muted);margin-top:18px;line-height:1.6}
+#pChips{flex-wrap:wrap}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 12px 10px;margin-bottom:12px}
+.panel h2{font-size:15px;font-weight:800;margin:0 4px 2px}
+.panel .cap{font-size:13px;color:var(--muted);margin:0 4px 8px}
+#chart{position:relative}
+#chart svg{display:block;width:100%;height:auto;overflow:visible}
+#chart .bar{fill:var(--bar)}
+#chart .dim .bar{opacity:.4}
+#chart .dim .sel .bar{opacity:1}
+#chart .hit{fill:transparent;cursor:pointer}
+#chart .hit:focus{outline:none}
+#chart .hit:focus-visible{stroke:var(--ink);stroke-width:1.5}
+#chart .grid{stroke:var(--line);stroke-width:1}
+#chart .base{stroke:var(--muted);stroke-width:1}
+#chart text{fill:var(--muted);font-size:11px;font-family:inherit}
+#chart .val{fill:var(--ink);font-weight:600}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--card);font-size:12px;line-height:1.4;padding:6px 9px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-100%);opacity:0;transition:opacity .1s}
+.tip.on{opacity:1}
+.detail h3{font-size:15px;font-weight:800;margin:0}
+.detail .tot{font-size:13px;color:var(--muted);margin:2px 0 10px}
+.drow{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.drow b{white-space:nowrap;font-weight:600}
+.drow .kd{font-size:12px;color:var(--muted)}
+details.tbl{margin-top:4px;font-size:14px}
+details.tbl summary{cursor:pointer;color:var(--muted);min-height:36px;display:flex;align-items:center}
+details.tbl table{width:100%;border-collapse:collapse}
+details.tbl td,details.tbl th{text-align:left;padding:6px 4px;border-top:1px solid var(--line)}
+details.tbl td:last-child,details.tbl th:last-child{text-align:right;font-variant-numeric:tabular-nums}
 </style>
 <main>
+<section id="pStok" role="tabpanel" aria-labelledby="tStok">
   <div class="ambil" id="ambil"></div>
   <div class="chips" id="chips" role="toolbar" aria-label="Saring per mutu"></div>
   <label class="toggle"><input type="checkbox" id="onlyAvail"> Tampilkan yang bisa dijual saja</label>
@@ -101,6 +139,19 @@ main{max-width:760px;margin:0 auto;padding:12px max(3vw,12px) 40px}
     <b>Curing</b> = produksi kurang dari 7 hari, belum bisa dikirim.<br>
     Angka mengikuti input PPIC. Konfirmasi ke PPIC sebelum menjanjikan volume besar.
   </div>
+</section>
+<section id="pProd" role="tabpanel" aria-labelledby="tProd" hidden>
+  <div class="chips" id="pChips" role="toolbar" aria-label="Pilih jenis produk"></div>
+  <div class="summary" id="pSum"></div>
+  <div class="panel">
+    <h2>Total produksi per hari</h2>
+    <p class="cap" id="pCap"></p>
+    <div id="chart"></div>
+    <details class="tbl"><summary>Lihat tabel harian</summary><div id="pTbl"></div></details>
+  </div>
+  <div class="panel detail" id="pDetail"></div>
+  <div class="note">Sumber: input produksi harian PPIC, dihitung mulai 1 Desember 2026. Ketuk batang grafik untuk melihat rincian produk di hari itu. Angka minus adalah koreksi input.</div>
+</section>
 </main>
 
 <script>
@@ -162,14 +213,121 @@ main{max-width:760px;margin:0 auto;padding:12px max(3vw,12px) 40px}
       const res = await fetch('stok.json?t=' + Date.now(), {cache: 'no-store'});
       const d = await res.json();
       DATA = d.items || [];
+      PROD = d.produksi || [];
       $('upd').textContent = `Data PPIC s/d ${idDate(d.inputProduksi)}`;
       $('ambil').textContent = `Diperbarui ${idDate(d.diambil)}`;
       buildChips(); render();
+      if (!$('pProd').hidden) renderProd();
     } catch (e) {
       $('upd').textContent = 'Gagal memuat data';
       $('list').innerHTML = '<div class="empty">Data stok belum bisa dimuat. Coba tekan Perbarui.</div>';
     }
   }
+
+  // ---- Grafik produksi harian ----
+  let PROD = [], unitSel = null, daySel = null;
+  const UNIT_NAMA = {m2: 'Paving', pcs: 'Batako, Genteng & Kansteen'};
+  const satTxt = s => s === 'm2' ? 'm²' : s;
+  const HARI = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+  const BLN_ID = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  const parseT = t => { const [y, m, d] = t.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+  const tglTxt = (t, long) => { const d = parseT(t);
+    return long ? `${HARI[d.getUTCDay()]}, ${d.getUTCDate()} ${BLN_ID[d.getUTCMonth()]} ${d.getUTCFullYear()}` : `${d.getUTCDate()} ${BLN_ID[d.getUTCMonth()]}`; };
+  const r1 = v => Math.round(v * 10) / 10;
+
+  function prodDays() {
+    if (!PROD.length) return [];
+    const last = PROD.reduce((a, p) => p[0] > a ? p[0] : a, '');
+    const out = [];
+    for (let d = parseT('2026-12-01'); d <= parseT(last); d = new Date(d.getTime() + 864e5)) out.push(d.toISOString().slice(0, 10));
+    return out;
+  }
+
+  function niceTicks(max) {
+    if (max <= 0) return [0, 1];
+    const raw = max / 4, p = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 2.5, 5, 10].map(m => m * p).find(s => s >= raw);
+    const t = []; for (let v = 0; v < max + step * 0.999; v += step) t.push(r1(v));
+    return t;
+  }
+
+  function drawChart(ds, vals) {
+    const box = $('chart'), W = Math.max(280, box.clientWidth || 320), H = 230;
+    const m = {l: 44, r: 6, t: 22, b: 26}, pw = W - m.l - m.r, ph = H - m.t - m.b;
+    const ticks = niceTicks(Math.max(...vals, 0)), top = ticks[ticks.length - 1];
+    const y = v => m.t + ph - (Math.max(v, 0) / top) * ph;
+    const step = pw / ds.length, bw = Math.max(2, Math.min(26, step - 2));
+    const every = Math.max(1, Math.ceil(ds.length / Math.floor(pw / 30)));
+    const sat = satTxt(unitSel);
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Grafik batang total produksi ${esc(UNIT_NAMA[unitSel] || unitSel)} per hari">`;
+    ticks.forEach(t => { const yy = y(t);
+      s += `<line class="${t ? 'grid' : 'base'}" x1="${m.l}" x2="${W - m.r}" y1="${yy}" y2="${yy}"/>` +
+        `<text x="${m.l - 6}" y="${yy + 4}" text-anchor="end">${fmt.format(t)}</text>`; });
+    s += `<g class="${daySel ? 'dim' : ''}">`;
+    ds.forEach((d, i) => {
+      const v = vals[i], x = m.l + i * step + (step - bw) / 2, yt = y(v), h = m.t + ph - yt, rr = Math.min(4, bw / 2, h);
+      const sel = d === daySel ? ' sel' : '';
+      s += `<g class="${sel}">`;
+      if (h > 0) s += `<path class="bar" d="M${x},${m.t + ph}V${yt + rr}Q${x},${yt} ${x + rr},${yt}H${x + bw - rr}Q${x + bw},${yt} ${x + bw},${yt + rr}V${m.t + ph}Z"/>`;
+      if (sel) s += `<text class="val" x="${x + bw / 2}" y="${yt - 6}" text-anchor="middle">${fmt.format(v)}</text>`;
+      s += `</g>`;
+      if (i % every === 0 || sel) s += `<text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${parseT(d).getUTCDate()}</text>`;
+      s += `<rect class="hit" data-i="${i}" x="${m.l + i * step}" y="${m.t}" width="${step}" height="${ph + m.b}" tabindex="0" role="button" aria-label="${tglTxt(d, true)}: ${fmt.format(v)} ${sat}"/>`;
+    });
+    s += `</g></svg><div class="tip" id="tip"></div>`;
+    box.innerHTML = s;
+    box.onclick = e => { const h = e.target.closest('.hit'); if (h) { daySel = ds[+h.dataset.i]; renderProd(); } };
+    box.onkeydown = e => { const h = e.target.closest('.hit'); if (h && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); daySel = ds[+h.dataset.i]; renderProd(); box.querySelector(`.hit[data-i="${h.dataset.i}"]`).focus(); } };
+    box.onpointermove = e => { const h = e.target.closest('.hit'), tip = $('tip');
+      if (!h || e.pointerType === 'touch') { tip.classList.remove('on'); return; }
+      const i = +h.dataset.i, sc = box.clientWidth / W;
+      tip.innerHTML = `<b>${tglTxt(ds[i], false)}</b> · ${fmt.format(vals[i])} ${sat}`;
+      tip.style.left = Math.min(Math.max((m.l + i * step + step / 2) * sc, 60), box.clientWidth - 60) + 'px';
+      tip.style.top = (y(vals[i]) * sc - 8) + 'px'; tip.classList.add('on'); };
+    box.onpointerleave = () => $('tip') && $('tip').classList.remove('on');
+  }
+
+  function renderProd() {
+    if (!PROD.length) {
+      $('pChips').innerHTML = ''; $('pSum').innerHTML = ''; $('pDetail').innerHTML = '';
+      $('chart').innerHTML = '<div class="empty">Data produksi harian belum tersedia.</div>'; $('pTbl').innerHTML = ''; return;
+    }
+    const units = [...new Set(PROD.map(p => p[4]))].sort((a, b) => (a === 'm2' ? 0 : 1) - (b === 'm2' ? 0 : 1) || a.localeCompare(b));
+    if (!units.includes(unitSel)) unitSel = units[0];
+    $('pChips').innerHTML = units.map(u => `<button type="button" class="chip${u === unitSel ? ' on' : ''}" data-u="${esc(u)}">${esc(UNIT_NAMA[u] || u)} (${esc(satTxt(u))})</button>`).join('');
+    const ds = prodDays(), rows = PROD.filter(p => p[4] === unitSel), sat = satTxt(unitSel);
+    const tot = Object.fromEntries(ds.map(d => [d, 0]));
+    rows.forEach(p => { if (p[0] in tot) tot[p[0]] += p[3]; });
+    const vals = ds.map(d => r1(tot[d]));
+    const aktif = vals.filter(v => v > 0).length, sum = r1(vals.reduce((a, b) => a + b, 0));
+    $('pSum').innerHTML =
+      `<div class="sum"><b>${fmt.format(sum)}</b><span>${esc(sat)} total</span></div>` +
+      `<div class="sum"><b>${fmt.format(aktif ? r1(sum / aktif) : 0)}</b><span>${esc(sat)} rata-rata/hari</span></div>` +
+      `<div class="sum"><b>${aktif}</b><span>hari produksi</span></div>`;
+    $('pCap').textContent = `${UNIT_NAMA[unitSel] || unitSel}, dalam ${sat} · ${tglTxt(ds[0], false)} – ${tglTxt(ds[ds.length - 1], false)} ${parseT(ds[ds.length - 1]).getUTCFullYear()}`;
+    if (!ds.includes(daySel)) daySel = [...ds].reverse().find(d => tot[d] > 0) || ds[ds.length - 1];
+    drawChart(ds, vals);
+    const det = rows.filter(p => p[0] === daySel).sort((a, b) => b[3] - a[3]);
+    $('pDetail').innerHTML = `<h3>${tglTxt(daySel, true)}</h3><div class="tot">Total ${fmt.format(r1(tot[daySel]))} ${esc(sat)}</div>` +
+      (det.length ? det.map(p => `<div class="drow"><div>${esc(p[2])}<div class="kd">${esc(p[1])}</div></div><b>${fmt.format(p[3])} ${esc(sat)}</b></div>`).join('')
+        : '<div class="drow"><div>Tidak ada produksi tercatat.</div></div>');
+    $('pTbl').innerHTML = `<table><thead><tr><th>Tanggal</th><th>Total (${esc(sat)})</th></tr></thead><tbody>` +
+      ds.map((d, i) => `<tr><td>${tglTxt(d, true)}</td><td>${vals[i] ? fmt.format(vals[i]) : '–'}</td></tr>`).join('') + '</tbody></table>';
+  }
+
+  $('pChips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; unitSel = b.dataset.u; renderProd(); });
+  let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!$('pProd').hidden) renderProd(); }, 150); });
+
+  function showTab(t) {
+    const prod = t === 'prod';
+    $('pStok').hidden = prod; $('pProd').hidden = !prod; $('searchBox').hidden = prod;
+    $('tStok').setAttribute('aria-selected', String(!prod)); $('tProd').setAttribute('aria-selected', String(prod));
+    try { localStorage.setItem('sps-tab', t); } catch (e) {}
+    if (prod) renderProd();
+  }
+  $('tStok').addEventListener('click', () => showTab('stok'));
+  $('tProd').addEventListener('click', () => showTab('prod'));
+  try { if (localStorage.getItem('sps-tab') === 'prod') showTab('prod'); } catch (e) {}
 
   $('q').addEventListener('input', render);
   $('onlyAvail').addEventListener('change', render);
