@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cek Stok SPS</title>
-<meta name="claude:search" content="Aplikasi cek stok paving, batako, genteng dan kansteen untuk tim sales. Cari produk atau kode, saring per mutu, dan lihat volume yang bisa dijual, stok di yard, yang sudah dipesan dan yang masih curing. Tampilan kartu ringkas untuk HP, mirip katalog stok gudang.">
+<meta name="claude:search" content="Aplikasi cek stok paving, batako, genteng dan kansteen untuk tim sales. Cari produk atau kode, saring per mutu, dan lihat volume yang bisa dijual, stok di yard, yang sudah dipesan dan yang masih curing. Ada kalkulator harga per area kirim dan grafik produksi harian. Tampilan kartu ringkas untuk HP, mirip katalog stok gudang.">
 <style>
 /* VOICE: lugas, cepat dibaca di HP lapangan
    IDEA: kartu stok gudang dengan kop merah SPS
@@ -39,7 +39,7 @@ h1{font-size:20px;font-weight:900;margin:0;line-height:1.1}
 .search{margin-top:10px;position:relative}
 .search input{width:100%;border:0;border-radius:14px;padding:12px 14px 12px 40px;font:inherit;font-size:16px;background:#fff;color:#1f2421}
 .search svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);opacity:.5}
-.tabs{max-width:760px;margin:12px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:4px;background:rgba(0,0,0,.18);border-radius:14px;padding:4px}
+.tabs{max-width:760px;margin:12px auto 0;display:grid;grid-template-columns:auto auto auto;gap:4px;background:rgba(0,0,0,.18);border-radius:14px;padding:4px}
 .tabs button{min-height:40px;border:0;border-radius:10px;background:transparent;color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .tabs button[aria-selected=true]{background:#fff;color:var(--red-dark)}
 .tabs button:focus-visible{outline:3px solid #fff;outline-offset:2px}
@@ -58,6 +58,7 @@ h1{font-size:20px;font-weight:900;margin:0;line-height:1.1}
   </div>
   <div class="tabs" role="tablist" aria-label="Menu">
     <button type="button" role="tab" id="tStok" aria-selected="true" aria-controls="pStok">Stok</button>
+    <button type="button" role="tab" id="tKalk" aria-selected="false" aria-controls="pKalk">Kalkulator</button>
     <button type="button" role="tab" id="tProd" aria-selected="false" aria-controls="pProd">Grafik produksi</button>
   </div>
   <div class="search" id="searchBox">
@@ -140,6 +141,53 @@ details.tbl td:last-child,details.tbl th:last-child{text-align:right;font-varian
     Angka mengikuti input PPIC. Konfirmasi ke PPIC sebelum menjanjikan volume besar.
   </div>
 </section>
+<section id="pKalk" role="tabpanel" aria-labelledby="tKalk" hidden>
+<style>
+#pKalk label,.klab{display:block;font-size:14px;font-weight:600;margin:0 0 6px}
+#pKalk .panel{padding:16px}
+#pKalk select,#pKalk input{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;padding:8px 12px}
+#pKalk :is(select,input,button):focus-visible{outline:3px solid var(--bar);outline-offset:2px}
+.khint{font-size:13px;color:var(--muted);margin:6px 0 0}
+.kitem{border-top:1px solid var(--line);padding:14px 0}
+.kitem:first-child{border-top:0;padding-top:0}
+.kqty{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;margin-top:8px}
+.kqty .u{font-size:15px;color:var(--muted);min-width:28px}
+.kdel,.kadd{min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;padding:0 14px;cursor:pointer}
+.kadd{width:100%;font-weight:600;color:var(--red-ink)}
+.kst{font-size:13px;margin:8px 0 0;color:var(--muted)}
+.kst.ok{color:var(--ok)}.kst.warn{color:var(--warn)}
+#kCad{flex-wrap:wrap;padding-bottom:0}
+.kline{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+.kline b{white-space:nowrap;font-weight:600}
+.kline small{display:block;font-size:13px;color:var(--muted)}
+.ktot{border-top:2px solid var(--ink);padding-top:12px;margin-top:4px}
+.ktot span{font-size:14px;color:var(--muted)}
+.ktot b{display:block;font-size:clamp(28px,8vw,36px);font-weight:900;line-height:1.15;color:var(--red-ink);letter-spacing:-.5px}
+.kcopy{width:100%;min-height:48px;margin-top:14px;border:0;border-radius:14px;background:var(--red);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.kcopy:disabled{opacity:.45;cursor:default}
+#kTeks{width:100%;margin-top:10px;font:inherit;font-size:14px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px}
+</style>
+  <div class="panel">
+    <label for="kLok">Lokasi kirim</label>
+    <select id="kLok"></select>
+    <p class="khint" id="kArea"></p>
+  </div>
+  <div class="panel">
+    <div id="kItems"><div class="empty">Memuat harga…</div></div>
+    <button type="button" class="kadd" id="kAdd">+ Tambah produk</button>
+  </div>
+  <div class="panel">
+    <div class="klab" id="kCadL">Cadangan pecah / potongan</div>
+    <div class="chips" id="kCad" role="group" aria-labelledby="kCadL"></div>
+  </div>
+  <div class="panel" aria-live="polite">
+    <h2 style="margin:0 0 10px">Estimasi harga</h2>
+    <div id="kHasil"></div>
+    <button type="button" class="kcopy" id="kCopy" disabled>Salin untuk WhatsApp</button>
+    <textarea id="kTeks" rows="8" readonly hidden aria-label="Teks estimasi"></textarea>
+  </div>
+  <div class="note" id="kNote"></div>
+</section>
 <section id="pProd" role="tabpanel" aria-labelledby="tProd" hidden>
   <div class="chips" id="pChips" role="toolbar" aria-label="Pilih jenis produk"></div>
   <div class="summary" id="pSum"></div>
@@ -216,7 +264,7 @@ details.tbl td:last-child,details.tbl th:last-child{text-align:right;font-varian
       PROD = d.produksi || [];
       $('upd').textContent = `Data PPIC s/d ${idDate(d.inputProduksi)}`;
       $('ambil').textContent = `Diperbarui ${idDate(d.diambil)}`;
-      buildChips(); render();
+      buildChips(); render(); if (HARGA) hitung();
       if (!$('pProd').hidden) renderProd();
     } catch (e) {
       $('upd').textContent = 'Gagal memuat data';
@@ -318,25 +366,115 @@ details.tbl td:last-child,details.tbl th:last-child{text-align:right;font-varian
   $('pChips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; unitSel = b.dataset.u; renderProd(); });
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!$('pProd').hidden) renderProd(); }, 150); });
 
+  // ---- Kalkulator harga (harga.json) ----
+  let HARGA = null, kItems = [], kSeq = 0, kCad = 0, kTeks = '';
+  const rp = n => 'Rp' + Math.round(n).toLocaleString('id-ID');
+  const f2 = new Intl.NumberFormat('id-ID', {maximumFractionDigits: 2});
+  // "1.250" = seribu dua ratus lima puluh; "12,5" dan "12.5" = dua belas setengah
+  const angka = s => { s = s.trim();
+    if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, '');
+    s = s.replace(',', '.');
+    return /^(\d+\.?\d*|\.\d+)$/.test(s) ? +s : NaN; };
+  const butuh = (v, sat) => { const x = v * (100 + kCad) / 100;
+    return sat === 'pcs' ? Math.ceil(x - 1e-9) : Math.round(x * 100) / 100; };
+
+  function isiLokasi() {
+    let simpan = null; try { simpan = localStorage.getItem('sps-lokasi'); } catch (e) {}
+    $('kLok').innerHTML = HARGA.area.map((a, i) => a.lokasi.length
+      ? `<optgroup label="${esc(a.nama + ': ' + a.ket)}">` + a.lokasi.map(l =>
+          `<option value="${i}|${esc(l)}">${esc(l)}${i === 5 ? ' (tronton)' : ''}</option>`).join('') + '</optgroup>'
+      : `<option value="${i}|">${esc(a.nama)} (${esc(a.ket.toLowerCase())})</option>`).join('');
+    const opts = [...$('kLok').options].map(o => o.value);
+    $('kLok').value = opts.includes(simpan) ? simpan : '1|Jogja';
+  }
+
+  function isiProduk() {
+    const grup = [...new Set(HARGA.produk.map(p => p.grup))];
+    const opsi = sel => '<option value="">Pilih produk…</option>' + grup.map(g => `<optgroup label="${esc(g)}">` +
+      HARGA.produk.map((p, i) => p.grup === g ? `<option value="${i}"${sel === i ? ' selected' : ''}>${esc(p.nama)}</option>` : '').join('') + '</optgroup>').join('');
+    $('kItems').innerHTML = kItems.map((it, n) => `<div class="kitem" data-id="${it.id}">` +
+      `<label for="kp${it.id}">Produk${kItems.length > 1 ? ' ' + (n + 1) : ''}</label><select id="kp${it.id}" class="kp">${opsi(it.p)}</select>` +
+      `<div class="kqty"><input class="kv" inputmode="decimal" autocomplete="off" placeholder="Volume, mis. 250" aria-label="Volume" value="${esc(it.v)}"><span class="u"></span>` +
+      (kItems.length > 1 ? `<button type="button" class="kdel" aria-label="Hapus produk ${n + 1}">Hapus</button>` : '') +
+      `</div><p class="kst"></p></div>`).join('');
+    hitung();
+  }
+
+  function hitung() {
+    const [ai, lok] = $('kLok').value.split('|'), a = HARGA.area[+ai];
+    $('kArea').textContent = `Pakai harga ${a.nama}: ${a.ket}`;
+    $('kCad').innerHTML = [0, 5, 10].map(c => `<button type="button" class="chip${c === kCad ? ' on' : ''}" aria-pressed="${c === kCad}" data-c="${c}">${c ? c + '%' : 'Tanpa'}</button>`).join('');
+    const baris = [];
+    kItems.forEach(it => {
+      const el = $('kItems').querySelector(`[data-id="${it.id}"]`); if (!el) return;
+      const p = HARGA.produk[it.p], st = el.querySelector('.kst'); st.className = 'kst';
+      el.querySelector('.u').textContent = p ? satTxt(p.sat) : '';
+      if (!p) { st.textContent = ''; return; }
+      const v = angka(it.v), sat = satTxt(p.sat), h = p.harga[+ai], ada = v > 0, q = ada ? butuh(v, p.sat) : 0;
+      let t = `${rp(h)} / ${sat}`;
+      if (it.v.trim() && !ada) t += ' · Volume belum benar, isi angka saja';
+      else {
+        const s = p.stok && DATA.find(d => d.nama === p.stok);
+        if (!s) t += ' · Stok tidak tercatat di data PPIC';
+        else if (s.bebas <= 0) { t += s.bebas < 0 ? ' · Stok habis, tunggu produksi' : ' · Stok bebas kosong'; st.classList.add('warn'); }
+        else if (q > s.bebas) { t += ` · Stok bebas ${fmt.format(s.bebas)} ${sat}, kurang ${f2.format(Math.round((q - s.bebas) * 100) / 100)} ${sat}`; st.classList.add('warn'); }
+        else { t += ` · Stok bebas ${fmt.format(s.bebas)} ${sat}`; st.classList.add('ok'); }
+      }
+      st.textContent = t;
+      if (ada) baris.push({nama: p.nama, q, v, sat, h, sub: Math.round(q * h)});
+    });
+    const tot = baris.reduce((s, b) => s + b.sub, 0);
+    $('kHasil').innerHTML = baris.length
+      ? baris.map(b => `<div class="kline"><div>${esc(b.nama)}<small>${f2.format(b.q)} ${b.sat} × ${rp(b.h)}${kCad ? ` (${f2.format(b.v)} + ${kCad}%)` : ''}</small></div><b>${rp(b.sub)}</b></div>`).join('') +
+        `<div class="ktot"><span>Total, ${esc(a.nama)}${lok ? ' ' + esc(lok) : ''}</span><b>${rp(tot)}</b></div>`
+      : '<p class="khint">Pilih produk dan isi volumenya, totalnya muncul di sini.</p>';
+    kTeks = baris.length ? ['*Estimasi Harga PT Selo Putra Sakti*', +ai ? `Lokasi kirim: ${lok}` + (+ai === 5 ? ' (tronton)' : '') : 'Loco (ambil di pabrik)', '',
+      ...baris.map((b, i) => `${i + 1}. ${b.nama}\n   ${f2.format(b.q)} ${b.sat} × ${rp(b.h)} = ${rp(b.sub)}`), '',
+      `*Total: ${rp(tot)}*`, ...(kCad ? [`Volume sudah termasuk cadangan ${kCad}%.`] : []), 'Harga estimasi, mohon konfirmasi sebelum pemesanan.'].join('\n') : '';
+    $('kCopy').disabled = !kTeks; $('kTeks').hidden = true;
+  }
+
+  async function loadHarga() {
+    try {
+      const d = await (await fetch('harga.json?t=' + Date.now(), {cache: 'no-store'})).json();
+      const awal = !HARGA; HARGA = d;
+      if (awal) { kItems = [{id: ++kSeq, p: null, v: ''}]; isiLokasi(); }
+      $('kNote').textContent = `Harga dari price list SPS yang dimasukkan ${d.dimasukkan}, sebelum diskon. Pastikan PPN, ongkir dan harga terbaru ke kantor sebelum memberi penawaran resmi.`;
+      isiProduk();
+    } catch (e) { if (!HARGA) $('kItems').innerHTML = '<div class="empty">Data harga belum bisa dimuat. Tekan tombol ↻ di atas.</div>'; }
+  }
+  const kIt = e => { const el = e.target.closest('.kitem'); return el && kItems.find(i => i.id === +el.dataset.id); };
+  $('kItems').addEventListener('input', e => { const it = kIt(e); if (!it) return;
+    if (e.target.matches('.kv')) it.v = e.target.value; else it.p = e.target.value === '' ? null : +e.target.value;
+    hitung(); });
+  $('kItems').addEventListener('click', e => { if (!e.target.closest('.kdel')) return; const it = kIt(e); kItems = kItems.filter(i => i !== it); isiProduk(); });
+  $('kAdd').addEventListener('click', () => { if (!HARGA) return; kItems.push({id: ++kSeq, p: null, v: ''}); isiProduk(); $('kp' + kSeq).focus(); });
+  $('kLok').addEventListener('change', () => { try { localStorage.setItem('sps-lokasi', $('kLok').value); } catch (e) {} hitung(); });
+  $('kCad').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) { kCad = +b.dataset.c; hitung(); } });
+  $('kCopy').addEventListener('click', async () => { const b = $('kCopy');
+    try { await navigator.clipboard.writeText(kTeks); b.textContent = 'Tersalin, tinggal tempel di WhatsApp'; setTimeout(() => { b.textContent = 'Salin untuk WhatsApp'; }, 2000); }
+    catch (e) { $('kTeks').value = kTeks; $('kTeks').hidden = false; $('kTeks').select(); } });
+
   function showTab(t) {
     const prod = t === 'prod';
-    $('pStok').hidden = prod; $('pProd').hidden = !prod; $('searchBox').hidden = prod;
-    $('tStok').setAttribute('aria-selected', String(!prod)); $('tProd').setAttribute('aria-selected', String(prod));
+    [['stok', 'Stok'], ['kalk', 'Kalk'], ['prod', 'Prod']].forEach(([k, n]) => { $('p' + n).hidden = k !== t; $('t' + n).setAttribute('aria-selected', String(k === t)); });
+    $('searchBox').hidden = t !== 'stok';
     try { localStorage.setItem('sps-tab', t); } catch (e) {}
     if (prod) renderProd();
   }
   $('tStok').addEventListener('click', () => showTab('stok'));
+  $('tKalk').addEventListener('click', () => showTab('kalk'));
   $('tProd').addEventListener('click', () => showTab('prod'));
-  try { if (localStorage.getItem('sps-tab') === 'prod') showTab('prod'); } catch (e) {}
+  try { const t = localStorage.getItem('sps-tab'); if (t === 'prod' || t === 'kalk') showTab(t); } catch (e) {}
 
   $('q').addEventListener('input', render);
   $('onlyAvail').addEventListener('change', render);
-  $('btnRefresh').addEventListener('click', load);
+  $('btnRefresh').addEventListener('click', () => { load(); loadHarga(); });
   $('chips').addEventListener('click', e => {
     const b = e.target.closest('.chip'); if (!b) return;
     mutuSel = b.dataset.m; buildChips(); render();
   });
-  load();
+  load(); loadHarga();
 }
 </script>
 </body>
