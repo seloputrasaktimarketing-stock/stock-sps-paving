@@ -154,11 +154,13 @@ details.tbl td:last-child,details.tbl th:last-child{text-align:right;font-varian
 .kqty .u{font-size:15px;color:var(--muted);min-width:28px}
 .kdel,.kadd{min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;padding:0 14px;cursor:pointer}
 .kadd{width:100%;font-weight:600;color:var(--red-ink)}
+.khrg{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:2px 10px;margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--bg);font-size:14px;color:var(--muted)}
+.khrg b{font-size:20px;font-weight:800;color:var(--red-ink);white-space:nowrap}
 .kst{font-size:13px;margin:8px 0 0;color:var(--muted)}
 .kst.ok{color:var(--ok)}.kst.warn{color:var(--warn)}
 #kCad{flex-wrap:wrap;padding-bottom:0}
 .kline{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
-.kline b{white-space:nowrap;font-weight:600}
+.kline b{flex:none;white-space:nowrap;font-weight:600}
 .kline small{display:block;font-size:13px;color:var(--muted)}
 .ktot{border-top:2px solid var(--ink);padding-top:12px;margin-top:4px}
 .ktot span{font-size:14px;color:var(--muted)}
@@ -393,7 +395,7 @@ details.tbl td:last-child,details.tbl th:last-child{text-align:right;font-varian
     const opsi = sel => '<option value="">Pilih produk…</option>' + grup.map(g => `<optgroup label="${esc(g)}">` +
       HARGA.produk.map((p, i) => p.grup === g ? `<option value="${i}"${sel === i ? ' selected' : ''}>${esc(p.nama)}</option>` : '').join('') + '</optgroup>').join('');
     $('kItems').innerHTML = kItems.map((it, n) => `<div class="kitem" data-id="${it.id}">` +
-      `<label for="kp${it.id}">Produk${kItems.length > 1 ? ' ' + (n + 1) : ''}</label><select id="kp${it.id}" class="kp">${opsi(it.p)}</select>` +
+      `<label for="kp${it.id}">Produk${kItems.length > 1 ? ' ' + (n + 1) : ''}</label><select id="kp${it.id}" class="kp">${opsi(it.p)}</select><div class="khrg" hidden></div>` +
       `<div class="kqty"><input class="kv" inputmode="decimal" autocomplete="off" placeholder="Volume, mis. 250" aria-label="Volume" value="${esc(it.v)}"><span class="u"></span>` +
       (kItems.length > 1 ? `<button type="button" class="kdel" aria-label="Hapus produk ${n + 1}">Hapus</button>` : '') +
       `</div><p class="kst"></p></div>`).join('');
@@ -409,27 +411,29 @@ details.tbl td:last-child,details.tbl th:last-child{text-align:right;font-varian
       const el = $('kItems').querySelector(`[data-id="${it.id}"]`); if (!el) return;
       const p = HARGA.produk[it.p], st = el.querySelector('.kst'); st.className = 'kst';
       el.querySelector('.u').textContent = p ? satTxt(p.sat) : '';
+      const hg = el.querySelector('.khrg'); hg.hidden = !p;
       if (!p) { st.textContent = ''; return; }
       const v = angka(it.v), sat = satTxt(p.sat), h = p.harga[+ai], ada = v > 0, q = ada ? butuh(v, p.sat) : 0;
-      let t = `${rp(h)} / ${sat}`;
-      if (it.v.trim() && !ada) t += ' · Volume belum benar, isi angka saja';
+      hg.innerHTML = `<span>Harga per ${sat}, ${esc(a.nama)}</span><b>${rp(h)}</b>`;
+      let t = '';
+      if (it.v.trim() && !ada) t += 'Volume belum benar, isi angka saja';
       else {
         const s = p.stok && DATA.find(d => d.nama === p.stok);
-        if (!s) t += ' · Stok tidak tercatat di data PPIC';
-        else if (s.bebas <= 0) { t += s.bebas < 0 ? ' · Stok habis, tunggu produksi' : ' · Stok bebas kosong'; st.classList.add('warn'); }
-        else if (q > s.bebas) { t += ` · Stok bebas ${fmt.format(s.bebas)} ${sat}, kurang ${f2.format(Math.round((q - s.bebas) * 100) / 100)} ${sat}`; st.classList.add('warn'); }
-        else { t += ` · Stok bebas ${fmt.format(s.bebas)} ${sat}`; st.classList.add('ok'); }
+        if (!s) t += 'Stok tidak tercatat di data PPIC';
+        else if (s.bebas <= 0) { t += s.bebas < 0 ? 'Stok habis, tunggu produksi' : 'Stok bebas kosong'; st.classList.add('warn'); }
+        else if (q > s.bebas) { t += `Stok bebas ${fmt.format(s.bebas)} ${sat}, kurang ${f2.format(Math.round((q - s.bebas) * 100) / 100)} ${sat}`; st.classList.add('warn'); }
+        else { t += `Stok bebas ${fmt.format(s.bebas)} ${sat}`; st.classList.add('ok'); }
       }
       st.textContent = t;
       if (ada) baris.push({nama: p.nama, q, v, sat, h, sub: Math.round(q * h)});
     });
     const tot = baris.reduce((s, b) => s + b.sub, 0);
     $('kHasil').innerHTML = baris.length
-      ? baris.map(b => `<div class="kline"><div>${esc(b.nama)}<small>${f2.format(b.q)} ${b.sat} × ${rp(b.h)}${kCad ? ` (${f2.format(b.v)} + ${kCad}%)` : ''}</small></div><b>${rp(b.sub)}</b></div>`).join('') +
+      ? baris.map(b => `<div class="kline"><div>${esc(b.nama)}<small>${f2.format(b.q)} ${b.sat} × ${rp(b.h)}/${b.sat}${kCad ? ` (${f2.format(b.v)} + ${kCad}%)` : ''}</small></div><b>${rp(b.sub)}</b></div>`).join('') +
         `<div class="ktot"><span>Total, ${esc(a.nama)}${lok ? ' ' + esc(lok) : ''}</span><b>${rp(tot)}</b></div>`
       : '<p class="khint">Pilih produk dan isi volumenya, totalnya muncul di sini.</p>';
     kTeks = baris.length ? ['*Estimasi Harga PT Selo Putra Sakti*', +ai ? `Lokasi kirim: ${lok}` + (+ai === 5 ? ' (tronton)' : '') : 'Loco (ambil di pabrik)', '',
-      ...baris.map((b, i) => `${i + 1}. ${b.nama}\n   ${f2.format(b.q)} ${b.sat} × ${rp(b.h)} = ${rp(b.sub)}`), '',
+      ...baris.map((b, i) => `${i + 1}. ${b.nama}\n   ${f2.format(b.q)} ${b.sat} × ${rp(b.h)}/${b.sat} = ${rp(b.sub)}`), '',
       `*Total: ${rp(tot)}*`, ...(kCad ? [`Volume sudah termasuk cadangan ${kCad}%.`] : []), 'Harga estimasi, mohon konfirmasi sebelum pemesanan.'].join('\n') : '';
     $('kCopy').disabled = !kTeks; $('kTeks').hidden = true;
   }
