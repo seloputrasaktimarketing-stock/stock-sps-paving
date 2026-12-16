@@ -156,6 +156,14 @@ details.tbl td:last-child,details.tbl th:last-child{text-align:right;font-varian
 .kadd{width:100%;font-weight:600;color:var(--red-ink)}
 .khrg{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:2px 10px;margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--bg);font-size:14px;color:var(--muted)}
 .khrg b{font-size:20px;font-weight:800;color:var(--red-ink);white-space:nowrap}
+.khrg .bt{flex-basis:100%;display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:6px;margin-top:4px}
+.khrg .bt b{font-size:16px;color:var(--ink)}
+.kbtot{display:flex;justify-content:space-between;gap:10px;font-size:14px;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--bg)}
+.kbtot b{flex:none;white-space:nowrap}
+#kBuka[hidden]{display:none!important}
+#kBuka{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
+#kBuka button{border:0;border-radius:12px;background:var(--red);color:#fff;font:inherit;font-weight:600;padding:0 18px;min-height:48px;cursor:pointer}
+#kBuka button:disabled{opacity:.5}
 .kst{font-size:13px;margin:8px 0 0;color:var(--muted)}
 .kst.ok{color:var(--ok)}.kst.warn{color:var(--warn)}
 #kCad{flex-wrap:wrap;padding-bottom:0}
@@ -181,6 +189,11 @@ details.tbl td:last-child,details.tbl th:last-child{text-align:right;font-varian
   <div class="panel">
     <div class="klab" id="kCadL">Cadangan pecah / potongan</div>
     <div class="chips" id="kCad" role="group" aria-labelledby="kCadL"></div>
+  </div>
+  <div class="panel">
+    <button type="button" class="kadd" id="kBtm" aria-expanded="false">Lihat bottom price</button>
+    <form id="kBuka" hidden><input id="kSandi" type="password" autocomplete="off" autocapitalize="none" placeholder="Kata sandi tim" aria-label="Kata sandi bottom price"><button type="submit" id="kOk">Buka</button></form>
+    <p class="khint" id="kBmsg" aria-live="polite">Khusus internal, pakai kata sandi.</p>
   </div>
   <div class="panel" aria-live="polite">
     <h2 style="margin:0 0 10px">Estimasi harga</h2>
@@ -369,7 +382,7 @@ details.tbl td:last-child,details.tbl th:last-child{text-align:right;font-varian
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!$('pProd').hidden) renderProd(); }, 150); });
 
   // ---- Kalkulator harga (harga.json) ----
-  let HARGA = null, kItems = [], kSeq = 0, kCad = 0, kTeks = '';
+  let BOTTOM = null, HARGA = null, kItems = [], kSeq = 0, kCad = 0, kTeks = '';
   const rp = n => 'Rp' + Math.round(n).toLocaleString('id-ID');
   const f2 = new Intl.NumberFormat('id-ID', {maximumFractionDigits: 2});
   // "1.250" = seribu dua ratus lima puluh; "12,5" dan "12.5" = dua belas setengah
@@ -415,6 +428,8 @@ details.tbl td:last-child,details.tbl th:last-child{text-align:right;font-varian
       if (!p) { st.textContent = ''; return; }
       const v = angka(it.v), sat = satTxt(p.sat), h = p.harga[+ai], ada = v > 0, q = ada ? butuh(v, p.sat) : 0;
       hg.innerHTML = `<span>Harga per ${sat}, ${esc(a.nama)}</span><b>${rp(h)}</b>`;
+      const bh = BOTTOM && +ai ? (BOTTOM[p.nama] || [])[+ai - 1] : null;
+      if (BOTTOM) hg.innerHTML += `<div class="bt"><span>Bottom price</span><b>${bh ? rp(bh) : 'Tidak ada'}</b></div>`;
       let t = '';
       if (it.v.trim() && !ada) t += 'Volume belum benar, isi angka saja';
       else {
@@ -425,12 +440,13 @@ details.tbl td:last-child,details.tbl th:last-child{text-align:right;font-varian
         else { t += `Stok bebas ${fmt.format(s.bebas)} ${sat}`; st.classList.add('ok'); }
       }
       st.textContent = t;
-      if (ada) baris.push({nama: p.nama, q, v, sat, h, sub: Math.round(q * h)});
+      if (ada) baris.push({nama: p.nama, q, v, sat, h, sub: Math.round(q * h), bsub: bh ? Math.round(q * bh) : null});
     });
     const tot = baris.reduce((s, b) => s + b.sub, 0);
     $('kHasil').innerHTML = baris.length
       ? baris.map(b => `<div class="kline"><div>${esc(b.nama)}<small>${f2.format(b.q)} ${b.sat} × ${rp(b.h)}/${b.sat}${kCad ? ` (${f2.format(b.v)} + ${kCad}%)` : ''}</small></div><b>${rp(b.sub)}</b></div>`).join('') +
-        `<div class="ktot"><span>Total, ${esc(a.nama)}${lok ? ' ' + esc(lok) : ''}</span><b>${rp(tot)}</b></div>`
+        `<div class="ktot"><span>Total, ${esc(a.nama)}${lok ? ' ' + esc(lok) : ''}</span><b>${rp(tot)}</b></div>` +
+        (BOTTOM && baris.every(b => b.bsub) ? `<div class="kbtot"><span>Total bottom price (internal)</span><b>${rp(baris.reduce((s, b) => s + b.bsub, 0))}</b></div>` : '')
       : '<p class="khint">Pilih produk dan isi volumenya, totalnya muncul di sini.</p>';
     kTeks = baris.length ? ['*Estimasi Harga PT Selo Putra Sakti*', +ai ? `Lokasi kirim: ${lok}` + (+ai === 5 ? ' (tronton)' : '') : 'Loco (ambil di pabrik)', '',
       ...baris.map((b, i) => `${i + 1}. ${b.nama}\n   ${f2.format(b.q)} ${b.sat} × ${rp(b.h)}/${b.sat} = ${rp(b.sub)}`), '',
@@ -447,6 +463,33 @@ details.tbl td:last-child,details.tbl th:last-child{text-align:right;font-varian
       isiProduk();
     } catch (e) { if (!HARGA) $('kItems').innerHTML = '<div class="empty">Data harga belum bisa dimuat. Tekan tombol ↻ di atas.</div>'; }
   }
+  // ---- Bottom price: bottom.json terenkripsi (AES-GCM), dibuka dengan kata sandi tim ----
+  const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  async function bukaBottom(sandi) {
+    const d = await (await fetch('bottom.json?t=' + Date.now(), {cache: 'no-store'})).json();
+    const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(sandi), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({name: 'PBKDF2', hash: 'SHA-256', salt: b64(d.salt), iterations: d.iter}, k, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: b64(d.iv)}, key, b64(d.data))));
+  }
+  const simpanSandi = s => { try { s ? localStorage.setItem('sps-bottom', s) : localStorage.removeItem('sps-bottom'); } catch (e) {} };
+  function tampilBottom(d) {
+    BOTTOM = d; $('kBuka').hidden = true; $('kSandi').value = '';
+    $('kBtm').textContent = d ? 'Sembunyikan bottom price' : 'Lihat bottom price'; $('kBtm').setAttribute('aria-expanded', String(!!d));
+    $('kBmsg').textContent = d ? 'Bottom price tampil. Sembunyikan dulu sebelum layar ditunjukkan ke customer. Teks WhatsApp tidak memuat bottom price.' : 'Khusus internal, pakai kata sandi.';
+    if (HARGA) hitung();
+  }
+  $('kBtm').addEventListener('click', () => {
+    if (BOTTOM) { simpanSandi(null); tampilBottom(null); return; }
+    $('kBuka').hidden = !$('kBuka').hidden; $('kBtm').setAttribute('aria-expanded', String(!$('kBuka').hidden));
+    if (!$('kBuka').hidden) $('kSandi').focus(); });
+  $('kBuka').addEventListener('submit', async e => { e.preventDefault();
+    const s = $('kSandi').value.trim().toLowerCase(); if (!s) return;
+    $('kOk').disabled = true; $('kBmsg').textContent = 'Membuka…';
+    try { const d = await bukaBottom(s); simpanSandi(s); tampilBottom(d); }
+    catch (err) { $('kBmsg').textContent = err && err.name === 'OperationError' ? 'Kata sandi salah, coba lagi.' : 'Bottom price belum bisa dibuka. Cek koneksi lalu coba lagi.'; }
+    $('kOk').disabled = false; });
+  (async () => { let s = null; try { s = localStorage.getItem('sps-bottom'); } catch (e) {}
+    if (s) try { tampilBottom(await bukaBottom(s)); } catch (e) { if (e && e.name === 'OperationError') simpanSandi(null); } })();
   const kIt = e => { const el = e.target.closest('.kitem'); return el && kItems.find(i => i.id === +el.dataset.id); };
   $('kItems').addEventListener('input', e => { const it = kIt(e); if (!it) return;
     if (e.target.matches('.kv')) it.v = e.target.value; else it.p = e.target.value === '' ? null : +e.target.value;
